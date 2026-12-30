@@ -1,3 +1,5 @@
+[![DOI](https://zenodo.org/badge/github/1508382082.svg)](https://doi.org/10.5281/zenodo.25799409)
+
 # Introduction
 
 Omics methodologies often produce high-volume data that requires downstream analyses to make sense of it. When dealing with model organisms for which there is a high-quality genome or proteome, the downstream analyses are relatively straightforward, the user simply needs to download the corresponding data files, be it annotations, structures, pop-gen data, etc. However, if the user is working with non-model organisms for which there is not an available genome, or a database from which additional information can be obtained, the typical approach is to borrow information from closely related organisms.
