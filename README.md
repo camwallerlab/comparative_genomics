@@ -1,4 +1,5 @@
 # Introduction
+
 Omics methodologies often produce high-volume data that requires downstream analyses to make sense of it. When dealing with model organisms for which there is a high-quality genome or proteome, the downstream analyses are relatively straightforward, the user simply needs to download the corresponding data files, be it annotations, structures, pop-gen data, etc. However, if the user is working with non-model organisms for which there is not an available genome, or a database from which additional information can be obtained, the typical approach is to borrow information from closely related organisms.
 
 The following sections describe simple procedures for obtaining one-to-one matches between related organisms.
@@ -32,7 +33,7 @@ The installation of the programs is beyond the scope of this document, simply fo
 
 ## Data
 
-The genomes and proteomes used in this repo are publicly available (see the links below), for archiving purposes we keep a copy of these files [here](https://drive.google.com/drive/folders/1YzEGbOu6Hm4P5dfb_kBvaWqLboZwMs6R?usp=sharing).
+The genomes and proteomes used in this repo are publicly available (see the links below), however, we included a copy of the required files in the [orthology](orthology_tutorial) and [synteny](synteny_tutorial) tutorial directories.
 
 |Species|Proteome|Genome|Annotations|
 |:-----:|:------:|:----:|:---------:|
