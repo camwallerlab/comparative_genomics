@@ -504,54 +504,10 @@ dos2unix Orthogroups.tsv Orthogroups_UnassignedGenes.tsv Orthogroups.GeneCount.t
 perl -pi -e 's/ //g' Orthogroups.tsv Orthogroups_UnassignedGenes.tsv Orthogroups.GeneCount.tsv
 ```
 
-OrthoCode essentially transforms an Orthology table into a presence/absence matrix that can be indexed and then compared to a species tree to try to determine the phylogenetic origin of specific proteins. It can also be used to query a tree specifying different rooting points to see if a protein has an unconventional distribution (lateral gene transfer).
+OrthoCode encodes orthogroups into plain strings that can be parsed using regular expressions. The main output of this program is a table that includes the most likely origin of each orthogroup given a phylogenetic species tree.
+> OrthoCode can also be used to query a tree specifying different rooting points to see if a protein has an unconventional distribution (lateral gene transfer).
 
-OrthoCode is heavily tailored for the output of OrthoFinder, and there are no immediate plans to change this in the near future.
-
-The following code processes the OrthoFinder output to make it more manageable in downstream analysis
-
-We first produce a table containing all proteins, shared and exclusive.
-```bash
-cat Orthogroups.tsv <(tail -n+2 Orthogroups_UnassignedGenes.tsv) > Orthogroups.Full.tsv
-```
-
-Then we need to calculate the number of proteins per orthogroup (regardless of it being shared or exclusive).
-```bash
-get_full_counts.py
-```
-
- will need an ancilliary file "`species_list`" for the remaining steps, this file contains the list of species in the analysis, which can be easily produced by running the following
-```bash
-get_tsv_headers.sh Orthogroups.tsv | tail -n+2 | cut -d\: -f2 > species_list
-```
-
-Once we have the `species_list` file, we can encode the orthogroups as strings containing only 0s or 1s to indicate presence or absence of representatives per orthogroup in each species.
-
-```bash
-get_og_matrices.py
-```
-
-The resulting file has the following information
-```
-Orthogroup	Matrix
-OG0000000	00100100
-OG0000001	00100000
-OG0000002	00000100
-OG0000003	01000000
-OG0000004	00000100
-OG0000005	10000000
-OG0000006	10000000
-OG0000007	00011000
-OG0000008	10000000
-```
-
-With the second column being a textual representation of the distribution of proteins in that orthogroup across the species included in the `species_list` file. As an example, OG0000000 is present in P. falciparum (third species in the list) and P. reichenowi (sixth species in the list) but absent in the rest of species. Conversely, OG0000005 is present only in P. chesapeaki (first species in the list), but absent in the rest of species.
-
-> Important note, if the species_list file is modified, `get_og_matrices.py` should be run again with the updated list.
-
-Once we have the distribution of species per orthogroup, now we can determine what is the potential origin of each orthogroup. For such a purpose we need an evolutionary framework in the shape of a species tree.
-
-The most important part of the OrthoCode pipeline relies on said species tree, this tree can be produced manually in the Newick format, or can be inferred from multiple sequence alignments of single copy orthologues. Whatever the case, the species present in the tree need to be the same as the ones present in the Orthogroups table as well as in the species list file.
+The most important part of the OrthoCode pipeline relies on said species tree, this tree can be produced manually in the Newick format, or can be inferred from multiple sequence alignments of single copy orthologues. Whatever the case, the species present in the tree need to be the same as the ones present in the Orthogroups table.
 
 For the toy example shown above (eight species), the species tree should look like this
 ```
@@ -576,12 +532,16 @@ However, we need the tree in the Newick format, which is a plain text file that 
 ((((Plasmodium falciparum 3D7,Plasmodium reichenowi CDC),((Plasmodium knowlesi A1H1,Plasmodium knowlesi H),Plasmodium berghei ANKA)),(Toxoplasma gondii ME49,Toxoplasma gondii RH88)),Perkinsus chesapeaki ATCC 50807);
 ```
 
-With the species tree in place (filename set to "`species_tree.nwk`") then we can run OrthoCode to assign an origin to each orthogroup based on its distribution (taken from the `Orthogroups.presence.tsv` file) across different species (taken from the `species_list` file) according to the evolutionary history of the analysed species (taken from the `species_tree.nwk` file).
+With the species tree in place (filename set to "`species_tree.nwk`") then we can run OrthoCode to assign an origin to each orthogroup based on its distribution across different species according to the evolutionary history of the analysed species (taken from the `species_tree.nwk` file).
 ```bash
-get_og_nodes.py
+OrthoCode.py \
+  --og_tsv_file  Orthogroups.tsv \
+  --xcl_tsv_file Orthogroups_UnassignedGenes.tsv \
+  --sp_tree_file species_tree.nwk \
+  --prefix       example
 ```
 
-Under the hood, `get_og_nodes.py` traverses the tree assigning a number to each node (square brackets), so that our tree now looks like this. For reference the program generates an image in the svg format with the node numbers assigned on the tree.
+`OrthoCode.py` traverses the tree assigning a number to each node (square brackets), so that our tree now looks like this. For reference the program generates an image in the svg format with the node numbers assigned on the tree.
 
 ```
                               +--Plasmodium_falciparum_3D7     [10]
@@ -601,36 +561,18 @@ Under the hood, `get_og_nodes.py` traverses the tree assigning a number to each 
      +---------------------------Perkinsus_chesapeaki_ATCC50807 [2]
 ```
 
-At each node the program finds the descendant species, and from the presence/absence matrix, it fetches the orthogroups that are present in such species (with some tolerance for absences).
+At each node the program finds the descendant species, and from a presence/absence matrix created on-the-fly, it fetches the orthogroups that are present in such species (with some tolerance for absences).
 
-The second output of get_og_nodes.py is a table containing the orthogroups and the most likely ancestral node.
+Then each orthogroup is assigned a most likely origin based on its distribution in the descendants of each node.
 
-```
-Orthogroup	anc_node
-OG0000000	8
-OG0000001	10
-OG0000002	11
-OG0000003	12
-OG0000004	11
-OG0000005	2
-OG0000006	2
-OG0000007	13
-OG0000008	2
-```
+- An orthogroup that is present in all species is likely to have originated at the root of the tree (node 1, the ancestral state)
+- An orthogroup that is only present in P. falciparum and P. reichenowi is likely to have originated in the ancestral state of such species (node 8)
+- An orthogroup that is exclusive to P. berghei is thought to have originated in node 12, that is, its own node.
 
-Using the same examples as in the `get_og_matrices.py`, we can see that OG0000000 most likely originated in the ancestor of P. falciparum and P. reichenowi. Conversely, OG0000005 is exclusive to P. chesapeaki, thus, it is assigned the ancestral node 2. 
+Once the orthogroups have been assigned a likely origin, OrthoCode then produces individual tables for each species showing the individual genes and their most likely origin in the species tree `<species_name>.nodes.tsv`.
 
-Once the orthogroups have been assigned to a specific origin (node), we can get the individual protein origins by running the following commands:
 ```bash
-for species in $(cat species_list)
-do
-  get_species_nodes.py ${species}
-done
-```
-
-The output will be a tsv file per species indicating the ancestral node of each gene
-```bash
-head Plasmodium_falciparum_3D7.Nodes.tsv
+head Plasmodium_falciparum_3D7.nodes.tsv
 ```
 ```
 accession Orthogroup	anc_node
@@ -688,3 +630,14 @@ PF3D7_0901100   PRCDC_0006200
 PF3D7_0901100   PRCDC_0007400
 ```
 > Please note that the species names should be identical to the ones present in the table, in the `species_list` file and in the `species_tree.nwk` file.
+
+# Outputs
+
+The methods shown above can be used to produce data that can be further processed by correlating the obtained information with other properties of the studied genes, like presence of conserved domains (see [HyPE](https://github.com/camwallerlab/HyPE)) or any other anaylisis.
+
+The output of the code above already provides vast amount of information, so, please make sure you have a clear idea of what to do with it afterwards.
+
+# Notes
+
+- The methods shown above can be adapted to any number of organisms, however, it is strongly encouraged to conduct extensive cleaning of the data.
+- The design of the analysis is equally important, before running any type of analysis, special attention should be paid to defining the phylogenetic scope of the study and to have a relatively even distribution of species across the major lineages in the study.
